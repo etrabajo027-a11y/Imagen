@@ -26,7 +26,10 @@ jobs:
       OMP_NUM_THREADS: "2"
       MKL_NUM_THREADS: "2"
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout project scripts
+        uses: actions/checkout@v4
+      - name: Checkout official BDD100K model zoo
+        uses: actions/checkout@v4
         with:
           repository: SysCV/bdd100k-models
           path: official-model-zoo
