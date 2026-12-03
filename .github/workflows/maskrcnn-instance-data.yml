@@ -2,12 +2,6 @@ name: Prepare Mask R-CNN instance annotations
 
 on:
   workflow_dispatch:
-  push:
-    paths:
-      - ".github/workflows/maskrcnn-instance-data.yml"
-      - "scripts/prepare_bdd100k_instance_seg.py"
-      - "scripts/download_bdd100k_instance_from_drive.py"
-      - "docs/maskrcnn-bdd100k-preparation.md"
 
 permissions:
   contents: read
