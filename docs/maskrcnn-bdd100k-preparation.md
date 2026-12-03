@@ -19,7 +19,7 @@ Fuentes probadas por orden:
 2. Mirror IP que se utilizó para otros paquetes BDD100K: `http://128.32.162.150/bdd100k/bdd100k_ins_seg_labels_trainval.zip`
 3. Mirror S3: `https://bdd-data-storage-release.s3.us-west-2.amazonaws.com/bdd100k/2021/bdd100k_ins_seg_labels_trainval.zip`
 
-La fuente solo se considera válida si el MD5 coincide. El workflow conserva el ZIP y el informe como artefactos de Actions. Si se configuran los secretos opcionales de Google Drive descritos en el workflow, copia también el ZIP directamente desde el runner a Drive, sin pasar por el dispositivo local.
+La fuente solo se considera válida si el MD5 coincide. El workflow conserva el ZIP, las máscaras y los JSON COCO como artefactos de Actions. También admite la vía acordada de Google Drive API: configura los secretos `GDRIVE_SERVICE_ACCOUNT_JSON` (JSON completo de la cuenta de servicio) y `GDRIVE_FILE_ID` (ID del ZIP compartido). Comparte el ZIP en Drive con el correo `client_email` de esa cuenta de servicio como lector. El runner lee el archivo directamente desde Drive, sin pasar por el teléfono o el ordenador local, y valida su MD5 antes de aceptarlo.
 
 ## Conversión para Mask R-CNN
 
