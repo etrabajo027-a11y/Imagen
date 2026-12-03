@@ -20,9 +20,13 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install openxlab
+      - name: Work around OpenXLab CLI missing rprint import
+        run: |
+          PKG_DIR="$(python -c 'import openxlab, os; print(os.path.dirname(openxlab.__file__))')"
+          TARGET="$PKG_DIR/dataset/handler/list_dataset_repository.py"
+          sed -i '1i from rich import print as rprint' "$TARGET"
+          python -m py_compile "$TARGET"
       - name: List public BDD100K repository files
-        env:
-          OPENXLAB_TOKEN: ${{ secrets.OPENXLAB_TOKEN }}
         run: |
           set -o pipefail
           openxlab dataset ls --dataset-repo OpenDataLab/BDD100K 2>&1 | tee opendatalab-file-list.txt
