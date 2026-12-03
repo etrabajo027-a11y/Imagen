@@ -23,7 +23,7 @@ La fuente solo se considera válida si el MD5 coincide. El workflow conserva el 
 
 ## Conversión para Mask R-CNN
 
-BDD100K codifica cada máscara de instancia en RGBA: R = categoría (0 es fondo; las categorías de instancia válidas son 1–8), G = atributos, B = ID de anotación. Los bits de G codifican truncado, oclusión, crowd e ignore. La documentación oficial especifica que solo se evalúan las primeras ocho categorías de instancia.
+BDD100K codifica cada máscara de instancia en RGBA: R = categoría (0 es fondo; las categorías válidas son 1–8), G = atributos, y el ID de instancia de 16 bits se reconstruye como (B << 8) + A. Los bits de G codifican truncado (bit 3), oclusión (bit 2), crowd (bit 1) e ignore (bit 0). El decodificador debe conservar ambos bytes; usar solo B fusiona instancias con IDs distintos. La documentación oficial especifica que solo se evalúan las primeras ocho categorías de instancia.
 
 Se usa el conversor oficial BDD100K para producir:
 - `ins_seg_train_coco.json`
@@ -34,3 +34,15 @@ El comando oficial para bitmasks es `python -m bdd100k.label.to_coco -m ins_seg 
 ## Limitación importante
 
 El workflow prepara y convierte los datos; no entrena Mask R-CNN. Antes del entrenamiento se debe comprobar que los nombres de imagen del COCO JSON coinciden con los JPG del paquete `bdd100k_images_10k.zip` ya disponible y crear el Dataset/DataLoader de torchvision con máscaras binarias por instancia y etiquetas de clase. No se debe mezclar con las 19 clases semánticas de DeepLabV3+: Mask R-CNN usa las 8 categorías de instancia de BDD100K.
+
+
+## Modelo oficial preentrenado (inferencia, sin entrenamiento)
+
+El repositorio oficial SysCV publica Mask R-CNN R-50-FPN 3x para las ocho clases BDD100K:
+- Configuración: https://github.com/SysCV/bdd100k-models/blob/main/ins_seg/configs/ins_seg/mask_rcnn_r50_fpn_3x_ins_seg_bdd100k.py
+- Checkpoint: https://dl.cv.ethz.ch/bdd100k/ins_seg/models/mask_rcnn_r50_fpn_3x_ins_seg_bdd100k.pth
+- MD5 publicado: https://dl.cv.ethz.ch/bdd100k/ins_seg/models/mask_rcnn_r50_fpn_3x_ins_seg_bdd100k.md5
+
+La configuración pertenece a MMDetection 2.x; los pesos no son intercambiables directamente con el modelo Torchvision de `train_maskrcnn_bdd100k.py`. La prueba separada `.github/workflows/maskrcnn-official-inference.yml` intenta recuperar checkpoint/configuración y ejecutar inferencia de muestra, sin entrenar ni modificar el workflow de entrenamiento. El flujo es manual para no consumir minutos de Actions en cada commit.
+
+El decodificador común `scripts/decode_bdd100k_instance_mask.py` implementa la codificación oficial y tiene una prueba sintética con IDs superiores a 255.
