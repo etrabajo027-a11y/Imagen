@@ -56,7 +56,8 @@ def discover_instance_archive():
 def decode_rgba(raw):
     a=np.asarray(raw.convert("RGBA"),dtype=np.uint8)
     cat=a[...,0]; flags=a[...,1]
-    instance=a[...,2].astype(np.uint16)
+    # Official BDD100K encoding stores a 16-bit instance ID across B (high byte) and A (low byte).
+    instance=(a[...,2].astype(np.uint16)<<8)|a[...,3].astype(np.uint16)
     valid=(cat>0)&((flags&1)==0)&((flags&2)==0)&(instance>0)
     masks=[]; labels=[]
     if valid.any():
