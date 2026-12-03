@@ -1,0 +1,44 @@
+name: Test OpenDataLab BDD100K file listing
+
+on:
+  push:
+    branches:
+      - test/opendatalab-bdd100k-list-20261203
+    paths:
+      - .github/workflows/opendatalab-bdd100k-list.yml
+
+jobs:
+  list-files:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+      - name: Install OpenXLab CLI
+        run: |
+          python -m pip install --upgrade pip
+          pip install openxlab
+      - name: List public BDD100K repository files
+        env:
+          OPENXLAB_TOKEN: ${{ secrets.OPENXLAB_TOKEN }}
+        run: |
+          set -o pipefail
+          openxlab dataset ls --dataset-repo OpenDataLab/BDD100K 2>&1 | tee opendatalab-file-list.txt
+      - name: Search listing for instance segmentation paths
+        if: always()
+        run: |
+          if [ -f opendatalab-file-list.txt ]; then
+            echo "=== Possible instance-segmentation entries ==="
+            grep -Ein 'ins_seg|instance|bitmask|polygon|rle|label|BDD100K\.tar\.gz|README|metafile' opendatalab-file-list.txt || true
+            echo "=== Full listing ==="
+            cat opendatalab-file-list.txt
+          fi
+      - name: Save listing
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: opendatalab-bdd100k-file-list
+          path: opendatalab-file-list.txt
+          if-no-files-found: ignore
