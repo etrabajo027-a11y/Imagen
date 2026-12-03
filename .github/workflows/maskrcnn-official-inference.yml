@@ -1,6 +1,10 @@
 name: Verify official BDD100K Mask R-CNN checkpoint and inference
 
 on:
+  push:
+    branches: [run/official-maskrcnn-inference-20261203]
+    paths:
+      - '.github/workflows/maskrcnn-official-inference.yml'
   workflow_dispatch:
     inputs:
       image_count:
