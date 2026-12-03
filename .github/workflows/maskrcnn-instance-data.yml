@@ -54,6 +54,25 @@ jobs:
           )
           : > data/maskrcnn/source/source_test_log.txt
           success=0
+
+          # Historical ETH address fallback: DNS for dl.cv.ethz.ch is failing on hosted runners.
+          url="https://dl.cv.ethz.ch/bdd100k/data/$ZIP_NAME"
+          echo "Testing ETH historical-IP HTTPS via Host/SNI override: 129.132.52.178" | tee -a data/maskrcnn/source/source_test_log.txt
+          rm -f "/tmp/$ZIP_NAME"
+          if curl --fail --location --resolve "dl.cv.ethz.ch:443:129.132.52.178" --retry 1 --connect-timeout 15 --max-time 1800 --output "/tmp/$ZIP_NAME" "$url"; then
+            magic="$(od -An -tx1 -N4 "/tmp/$ZIP_NAME" | tr -d ' \\n')"
+            actual="$(md5sum "/tmp/$ZIP_NAME" | awk '{print $1}')"
+            echo "ETH-IP magic=$magic md5=$actual bytes=$(stat -c%s "/tmp/$ZIP_NAME")" | tee -a data/maskrcnn/source/source_test_log.txt
+            if [[ "$magic" == "504b0304" && "$actual" == "$EXPECTED_MD5" ]]; then
+              cp "/tmp/$ZIP_NAME" "data/maskrcnn/source/$ZIP_NAME"
+              echo "$url (resolved to 129.132.52.178)" > data/maskrcnn/source/source_url.txt
+              success=1
+            fi
+          else
+            echo "ETH historical-IP HTTPS unavailable" | tee -a data/maskrcnn/source/source_test_log.txt
+          fi
+
+          if [[ "$success" != "1" ]]; then
           for url in "${candidates[@]}"; do
             echo "Testing $url" | tee -a data/maskrcnn/source/source_test_log.txt
             rm -f "/tmp/$ZIP_NAME"
@@ -73,6 +92,7 @@ jobs:
               echo "Unavailable: curl failed" | tee -a data/maskrcnn/source/source_test_log.txt
             fi
           done
+          fi
           if [[ "$success" != "1" ]]; then
             echo "No candidate returned the official archive with the expected MD5."
             cat data/maskrcnn/source/source_test_log.txt
