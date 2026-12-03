@@ -34,6 +34,7 @@ def discover_instance_archive():
     # Keep the historical S3 release URL as a fallback, since mirrors may differ.
     urls=[
       "https://dl.cv.ethz.ch/bdd100k/data/bdd100k_ins_seg_labels_trainval.zip",
+      "http://128.32.162.150/bdd100k/bdd100k_ins_seg_labels_trainval.zip",
       "https://bdd-data-storage-release.s3.us-west-2.amazonaws.com/bdd100k/2021/bdd100k_ins_seg_labels_trainval.zip",
     ]
     errors=[]
@@ -55,7 +56,7 @@ def discover_instance_archive():
 def decode_rgba(raw):
     a=np.asarray(raw.convert("RGBA"),dtype=np.uint8)
     cat=a[...,0]; flags=a[...,1]
-    instance=(a[...,2].astype(np.uint16)<<8)|a[...,3].astype(np.uint16)
+    instance=a[...,2].astype(np.uint16)
     valid=(cat>0)&((flags&1)==0)&((flags&2)==0)&(instance>0)
     masks=[]; labels=[]
     if valid.any():
