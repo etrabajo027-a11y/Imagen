@@ -1,11 +1,6 @@
 name: Mask R-CNN BDD100K real-data training (CPU)
 
 on:
-  push:
-    paths:
-      - "scripts/train_maskrcnn_bdd100k.py"
-      - "scripts/validate_remaining_components.py"
-      - ".github/workflows/maskrcnn-bdd100k-training.yml"
   workflow_dispatch:
 
 permissions:
