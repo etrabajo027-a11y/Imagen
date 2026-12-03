@@ -11,8 +11,8 @@ def decode_bdd_instance_rgba(rgba):
     arr=np.asarray(rgba,dtype=np.uint8)
     if arr.ndim!=3 or arr.shape[2]!=4: raise ValueError(f"Expected RGBA mask, got {arr.shape}")
     category=arr[...,0]; flags=arr[...,1]
-    # Official BDD100K encodes ann_id as a 16-bit integer in B (high byte), A (low byte).
-    instance=(arr[...,2].astype(np.uint16)<<8)|arr[...,3].astype(np.uint16)
+    # For instance segmentation, B stores ann_id; A is reserved for segmentation tracking.
+    instance=arr[...,2].astype(np.uint16)
     valid=(category>0)&((flags&1)==0)&((flags&2)==0)&(instance>0)
     instances=[]
     pairs=np.unique(np.stack([category[valid],instance[valid]],axis=-1),axis=0) if valid.any() else []
@@ -29,16 +29,16 @@ def decode_bdd_instance_rgba(rgba):
 
 def test_instance_decoder():
     rgba=np.zeros((32,48,4),dtype=np.uint8)
-    rgba[3:15,4:18,0]=3; rgba[3:15,4:18,2]=1; rgba[3:15,4:18,3]=7
-    rgba[18:29,25:42,0]=1; rgba[18:29,25:42,2]=1; rgba[18:29,25:42,3]=8
+    rgba[3:15,4:18,0]=3; rgba[3:15,4:18,2]=1
+    rgba[18:29,25:42,0]=1; rgba[18:29,25:42,2]=2
     rgba[0:2,0:2,0]=3; rgba[0:2,0:2,1]=1; rgba[0:2,0:2,3]=9
     instances=decode_bdd_instance_rgba(rgba)
     assert len(instances)==2,len(instances)
     assert {x["category"] for x in instances}=={"car","pedestrian"}
-    assert {x["instance_id"] for x in instances}=={263,264}
+    assert {x["instance_id"] for x in instances}=={1,2}
     assert all(x["mask"].dtype==np.bool_ and x["area"]>0 for x in instances)
-    return {"status":"PASS","instances_decoded":len(instances),"instance_ids":[263,264],
-            "categories":["car","pedestrian"],"verified_16bit_BA_encoding":True}
+    return {"status":"PASS","instances_decoded":len(instances),"instance_ids":[1,2],
+            "categories":["car","pedestrian"],"verified_instance_id_in_blue_channel":True}
 
 def test_mask_rcnn():
     from torchvision.models.detection import maskrcnn_resnet50_fpn
