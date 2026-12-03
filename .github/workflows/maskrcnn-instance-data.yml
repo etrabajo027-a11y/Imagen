@@ -6,6 +6,7 @@ on:
     paths:
       - ".github/workflows/maskrcnn-instance-data.yml"
       - "scripts/prepare_bdd100k_instance_seg.py"
+      - "scripts/download_bdd100k_instance_from_drive.py"
       - "docs/maskrcnn-bdd100k-preparation.md"
 
 permissions:
@@ -24,8 +25,8 @@ jobs:
       EXPECTED_MD5: 651b41f229d7327d8c4af97772de4390
       ZIP_NAME: bdd100k_ins_seg_labels_trainval.zip
       PYTHONUNBUFFERED: "1"
-      GDRIVE_TOKEN_JSON: ${{ secrets.GDRIVE_TOKEN_JSON }}
-      GDRIVE_FOLDER_ID: ${{ secrets.GDRIVE_FOLDER_ID }}
+      GDRIVE_SERVICE_ACCOUNT_JSON: ${{ secrets.GDRIVE_SERVICE_ACCOUNT_JSON }}
+      GDRIVE_FILE_ID: ${{ secrets.GDRIVE_FILE_ID }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -39,7 +40,7 @@ jobs:
       - name: Install preparation dependencies
         run: |
           python -m pip install --upgrade pip
-          python -m pip install pillow
+          python -m pip install pillow google-api-python-client google-auth
           python -m pip install "git+https://github.com/bdd100k/bdd100k.git"
 
       - name: Test candidate sources and download verified archive
@@ -55,8 +56,23 @@ jobs:
           : > data/maskrcnn/source/source_test_log.txt
           success=0
 
+          # Preferred path agreed for Drive: authenticate as service account and read the shared ZIP.
+          if [[ -n "$GDRIVE_SERVICE_ACCOUNT_JSON" && -n "$GDRIVE_FILE_ID" ]]; then
+            echo "Trying Google Drive file through service account" | tee -a data/maskrcnn/source/source_test_log.txt
+            if python scripts/download_bdd100k_instance_from_drive.py --output "data/maskrcnn/source/$ZIP_NAME"; then
+              echo "Google Drive API (service account)" > data/maskrcnn/source/source_url.txt
+              success=1
+            else
+              echo "Google Drive source failed validation; continuing with public mirrors" | tee -a data/maskrcnn/source/source_test_log.txt
+              rm -f "data/maskrcnn/source/$ZIP_NAME"
+            fi
+          else
+            echo "Google Drive source not configured: add GDRIVE_SERVICE_ACCOUNT_JSON and GDRIVE_FILE_ID secrets" | tee -a data/maskrcnn/source/source_test_log.txt
+          fi
+
           # Historical ETH address fallback: DNS for dl.cv.ethz.ch is failing on hosted runners.
           url="https://dl.cv.ethz.ch/bdd100k/data/$ZIP_NAME"
+          if [[ "$success" != "1" ]]; then
           echo "Testing ETH historical-IP HTTPS via Host/SNI override: 129.132.52.178" | tee -a data/maskrcnn/source/source_test_log.txt
           rm -f "/tmp/$ZIP_NAME"
           if curl --fail --location --resolve "dl.cv.ethz.ch:443:129.132.52.178" --retry 1 --connect-timeout 15 --max-time 1800 --output "/tmp/$ZIP_NAME" "$url"; then
@@ -72,6 +88,7 @@ jobs:
             echo "ETH historical-IP HTTPS unavailable" | tee -a data/maskrcnn/source/source_test_log.txt
           fi
 
+          fi
           if [[ "$success" != "1" ]]; then
           for url in "${candidates[@]}"; do
             echo "Testing $url" | tee -a data/maskrcnn/source/source_test_log.txt
@@ -149,22 +166,7 @@ jobs:
           retention-days: 30
           compression-level: 1
 
-      - name: Optional direct copy to Google Drive
-        if: ${{ env.GDRIVE_TOKEN_JSON != '' && env.GDRIVE_FOLDER_ID != '' }}
+      - name: Report Drive source configuration
+        if: ${{ env.GDRIVE_SERVICE_ACCOUNT_JSON == '' || env.GDRIVE_FILE_ID == '' }}
         run: |
-          set -Eeuo pipefail
-          curl -fsSL https://rclone.org/install.sh | sudo bash
-          rclone config create gdrive drive \
-            token "$GDRIVE_TOKEN_JSON" \
-            root_folder_id "$GDRIVE_FOLDER_ID" \
-            --non-interactive
-          rclone copy data/maskrcnn/source/bdd100k_ins_seg_labels_trainval.zip \
-            gdrive: --progress
-          rclone copy data/maskrcnn/coco gdrive:maskrcnn_coco --progress
-          rclone copy data/maskrcnn/instance-segmentation-report.json \
-            gdrive: --progress
-
-      - name: Explain missing Drive credentials
-        if: ${{ env.GDRIVE_TOKEN_JSON == '' || env.GDRIVE_FOLDER_ID == '' }}
-        run: |
-          echo "Google Drive copy was skipped: configure GDRIVE_TOKEN_JSON and GDRIVE_FOLDER_ID repository Actions secrets to enable it."
+          echo "Drive retrieval is ready but skipped: configure GDRIVE_SERVICE_ACCOUNT_JSON and GDRIVE_FILE_ID repository Actions secrets."
